@@ -1,0 +1,19 @@
+# German translation of the LightBurn & G-code Import addon for Rayforge.
+# This file is distributed under the same license as the addon (MIT).
+msgid ""
+msgstr ""
+"Project-Id-Version: lightburn_import 0.1.0\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "{name} (image)"
+msgstr "{name} Bild"
+
+msgid "{name} (trace only)"
+msgstr "{name} (nur abfahren)"
+
+msgid "The G-code contains no laser moves."
+msgstr "Der G-Code enthält keine Laserbewegungen."

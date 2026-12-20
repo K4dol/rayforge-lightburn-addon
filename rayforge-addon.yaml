@@ -1,0 +1,13 @@
+name: lightburn_import
+display_name: "LightBurn & G-code Import"
+description: "Imports LightBurn projects with images and cuts on separate layers, keeps trace-only outlines, and imports laser G-code (.gc, .gcode, .nc)"
+version: 0.1.0
+api_version: 24
+author:
+  name: "K4dol"
+  email: "120001224+K4dol@users.noreply.github.com"
+url: "https://github.com/K4dol/rayforge-lightburn-addon"
+provides:
+  worker: "lightburn_import.worker"
+license:
+  name: "MIT"
