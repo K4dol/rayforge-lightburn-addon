@@ -15,6 +15,42 @@ from rayforge.image.engine import NormalizationEngine
 from rayforge.image.structures import LayerGeometry, ParsingResult
 
 
+#: Rayforge spreads the power levels over the laser's full power, so a
+#: layer at 20 % gets only a fifth of them. The maximum keeps gradients
+#: smooth at low power.
+IMAGE_POWER_LEVELS = 256
+
+
+def image_power_settings(
+    power: float | None, min_power: float | None = None
+) -> dict:
+    """Variable-power settings for an image layer.
+
+    ``power`` and ``min_power`` are fractions of the laser's full power,
+    as LightBurn stores them. Rayforge's Min and Max Power of an Engrave
+    step are fractions of the step's own power, so the darkest pixel gets
+    the full step power and the lightest LightBurn's minimum relative to it.
+    """
+    min_level = 0.0
+    if power and min_power:
+        min_level = min(max(min_power / power, 0.0), 1.0)
+    return {"min_power_level": min_level, "max_power_level": 1.0}
+
+
+def use_image_power_levels(payload):
+    """Give the imported Engrave steps the full number of power levels.
+
+    Rayforge does not take the number of levels from the import settings,
+    so it is set on the steps once they exist.
+    """
+    for item in payload.items:
+        workflow = getattr(item, "workflow", None)
+        for step in workflow.steps if workflow else ():
+            if hasattr(step, "num_power_levels"):
+                step.num_power_levels = IMAGE_POWER_LEVELS
+    return payload
+
+
 def use_own_layers(spec) -> None:
     """Import into new layers instead of mapping onto existing ones.
 

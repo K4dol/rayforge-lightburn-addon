@@ -1,7 +1,7 @@
 name: lightburn_import
 display_name: "LightBurn & G-code Import"
 description: "Imports LightBurn projects with images and cuts on separate layers, keeps trace-only outlines, and imports laser G-code (.gc, .gcode, .nc)"
-version: 0.1.0
+version: 0.1.1
 api_version: 24
 author:
   name: "K4dol"

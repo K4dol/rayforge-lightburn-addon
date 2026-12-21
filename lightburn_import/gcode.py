@@ -29,8 +29,10 @@ from .common import (
     build_parsing_result,
     build_svg,
     flip_y,
+    image_power_settings,
     image_tag,
     path_tag,
+    use_image_power_levels,
     use_own_layers,
 )
 
@@ -333,15 +335,17 @@ class GcodeImporter(Importer):
         if section.is_image:
             settings |= {
                 "_is_image_layer": True,
-                "min_power_level": 0.0,
-                "max_power_level": power,
                 "line_interval_mm": self._intervals[layer_id],
+                **image_power_settings(power),
             }
             if len({s[4] for s in section.segments}) == 1:
                 settings |= {"depth_mode": "CONSTANT_POWER", "threshold": 128}
             else:
                 settings["depth_mode"] = "POWER_MODULATION"
         return settings
+
+    def _post_process_payload(self, payload):
+        return use_image_power_levels(super()._post_process_payload(payload))
 
     def vectorize(self, parse_result, spec) -> VectorizationResult:
         use_own_layers(spec)

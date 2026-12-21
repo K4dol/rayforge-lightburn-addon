@@ -11,6 +11,10 @@ projects from LightBurn usable:
 - **Layers with output switched off** (for example an outline you only trace
   to position the material) become their own layer at 0 % power, placed first
   in the job. Image layers without output are kept but not processed.
+- **Image layers keep their gradients** in "Variable Power" mode. The
+  built-in importer sets the step's Max Power to the layer power, and Rayforge
+  applies it on top of that power: an image at 20 % got at most 4 % and one
+  flat level. The addon sets Max Power to 100 % and uses 256 power levels.
 - **G-code (`.gc`, `.gcode`, `.gco`, `.nc`, `.ngc`, `.tap`)**, in particular
   files saved by LightBurn: cuts become vector layers with their speed, power
   and passes; image sections are redrawn as a bitmap so they can be engraved
@@ -44,7 +48,8 @@ Disable or uninstall it to get the built-in one back.
 Ein Addon für Rayforge, das LightBurn-Projekte richtig importiert: Bilder und
 Schnitte landen auf getrennten Ebenen, Texte aus LightBurn 2 bleiben erhalten,
 Ebenen ohne Ausgabe (z. B. eine Kontur zum Abfahren) werden als eigene Ebene
-mit 0 % Leistung übernommen, und G-Code-Dateien (`.gc`, `.gcode`, `.nc` …)
+mit 0 % Leistung übernommen, Bilder behalten bei „Variable Power“ ihren
+Graustufenverlauf (Max Power 100 %, 256 Leistungsstufen), und G-Code-Dateien (`.gc`, `.gcode`, `.nc` …)
 lassen sich importieren. Installation: **Einstellungen → Erweiterungen → Von
 URL installieren...** mit `https://github.com/K4dol/rayforge-lightburn-addon`,
 danach Rayforge neu starten. Die Oberfläche erscheint bei deutschem Rayforge

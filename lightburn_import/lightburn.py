@@ -26,8 +26,10 @@ from .common import (
     build_parsing_result,
     build_svg,
     flip_y,
+    image_power_settings,
     image_tag,
     path_tag,
+    use_image_power_levels,
     use_own_layers,
 )
 
@@ -220,7 +222,23 @@ class LightBurnImporter(BuiltinLightBurnImporter):
             self._geometries_by_layer = {
                 k: v for k, v in self._geometries_by_layer.items() if k in ids
             }
-        return super().vectorize(parse_result, spec)
+        result = super().vectorize(parse_result, spec)
+        # The built-in importer copies the layer power into Max Power, which
+        # Rayforge applies on top of the layer power: an image at 20 % would
+        # get at most 4 %, and variable power gives a single flat level.
+        for layer_id, config in (result.layer_settings or {}).items():
+            if not config.get("_is_image_layer"):
+                continue
+            setting = self._cut_settings.get(int(layer_id), {})
+            power = setting.get("maxPower")
+            min_power = setting.get("minPower")
+            config.update(
+                image_power_settings(
+                    float(power) / 100 if power is not None else None,
+                    float(min_power) / 100 if min_power is not None else None,
+                )
+            )
+        return result
 
     def _post_process_payload(self, payload):
         # LightBurn does not output these layers. Their outline is traced
@@ -241,4 +259,4 @@ class LightBurnImporter(BuiltinLightBurnImporter):
                     step.visible = False
                 else:
                     step.set_power(0.0)
-        return payload
+        return use_image_power_levels(payload)
