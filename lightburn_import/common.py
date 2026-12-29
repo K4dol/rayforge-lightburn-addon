@@ -10,7 +10,8 @@ from xml.sax.saxutils import quoteattr
 
 from raygeo.geo import Geometry, Matrix
 
-from rayforge.core.vectorization_spec import LayerImportMode
+from rayforge.core.import_spec import ImportSpec, LayerImportMode, RunOrder
+from rayforge.core.vectorization_spec import LayerSource, PassthroughSpec
 from rayforge.image.engine import NormalizationEngine
 from rayforge.image.structures import LayerGeometry, ParsingResult
 
@@ -43,26 +44,33 @@ def use_image_power_levels(payload):
     Rayforge does not take the number of levels from the import settings,
     so it is set on the steps once they exist.
     """
-    for item in payload.items:
-        workflow = getattr(item, "workflow", None)
-        for step in workflow.steps if workflow else ():
+    for workflow in payload.workflows:
+        for step in workflow.steps:
             if hasattr(step, "num_power_levels"):
                 step.num_power_levels = IMAGE_POWER_LEVELS
     return payload
 
 
-def use_own_layers(spec) -> None:
-    """Import into new layers instead of mapping onto existing ones.
+def use_own_workflow(spec: ImportSpec | None) -> ImportSpec:
+    """Import into a new workflow instead of adding to an existing one.
 
-    Mapping puts the shapes under the steps of whatever layer is already
+    Adding to a workflow puts the shapes under whatever steps are already
     there: power and speed from the file are lost, and an outline that is
     only to be traced would be burned. Rayforge reads the mode from the same
-    spec object when it adds the layers to the document.
+    spec object when it adds the parts to the document, so the object is
+    changed in place.
     """
-    if getattr(spec, "layer_import_mode", None) == (
-        LayerImportMode.MAP_TO_EXISTING
-    ):
-        spec.layer_import_mode = LayerImportMode.NEW_LAYERS
+    if spec is None:
+        return ImportSpec(
+            PassthroughSpec(),
+            layer_import_mode=LayerImportMode.NEW_WORKFLOWS,
+            run_order=RunOrder.LAYER_BY_LAYER,
+        )
+    source = getattr(spec.vectorization, "layer_source", None)
+    if source is LayerSource.LAYERS:
+        spec.layer_import_mode = LayerImportMode.NEW_WORKFLOWS
+        spec.target_workflow_uid = None
+    return spec
 
 
 def flip_y(geo: Geometry) -> Geometry:

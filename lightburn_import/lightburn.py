@@ -12,8 +12,7 @@ from xml.etree import ElementTree as ET
 
 from raygeo.geo import Matrix
 
-from rayforge.core.layer import Layer
-from rayforge.core.vectorization_spec import LayerImportMode
+from rayforge.core.vectorization_spec import LayerSource
 from rayforge.image.base_importer import ImporterFeature
 from rayforge.image.lightburn.importer import (
     LightBurnImporter as BuiltinLightBurnImporter,
@@ -30,7 +29,7 @@ from .common import (
     image_tag,
     path_tag,
     use_image_power_levels,
-    use_own_layers,
+    use_own_workflow,
 )
 
 _IMAGE_OFFSET = 1000
@@ -155,6 +154,11 @@ class LightBurnImporter(BuiltinLightBurnImporter):
             for bitmap, transform in zip(self._bitmaps, transforms):
                 bitmap.xform = transform
 
+        # One part per layer: with one part per shape, overlapping images
+        # would show up in, and be engraved with, each other's part.
+        self._nodes = []
+        self._layer_node_ids = {}
+
         # SVG coordinates have Y pointing down.
         self._geometries_by_layer = {
             layer_id: flip_y(geo)
@@ -210,13 +214,15 @@ class LightBurnImporter(BuiltinLightBurnImporter):
         )
         return source
 
+    def get_doc_items(self, spec=None):
+        return super().get_doc_items(use_own_workflow(spec))
+
     def vectorize(self, parse_result, spec):
-        use_own_layers(spec)
         # Flattening merges all shapes into one job. An outline without
         # output would be burned along with the rest, so it is left out.
-        mode = getattr(spec, "layer_import_mode", None)
+        source = getattr(spec, "layer_source", None)
         kept = [x for x in parse_result.layers if self._has_output(x.layer_id)]
-        if mode == LayerImportMode.FLATTEN and kept:
+        if source is LayerSource.FLAT and kept:
             parse_result = replace(parse_result, layers=kept)
             ids = {x.layer_id for x in kept}
             self._geometries_by_layer = {
@@ -227,7 +233,7 @@ class LightBurnImporter(BuiltinLightBurnImporter):
         # Rayforge applies on top of the layer power: an image at 20 % would
         # get at most 4 %, and variable power gives a single flat level.
         for layer_id, config in (result.layer_settings or {}).items():
-            if not config.get("_is_image_layer"):
+            if config.get("step_type") != "EngraveStep":
                 continue
             setting = self._cut_settings.get(int(layer_id), {})
             power = setting.get("maxPower")
@@ -243,20 +249,26 @@ class LightBurnImporter(BuiltinLightBurnImporter):
     def _post_process_payload(self, payload):
         # LightBurn does not output these layers. Their outline is traced
         # with the laser off; an image is not processed at all.
-        for item in payload.items:
-            if not isinstance(item, Layer):
-                continue
-            ids = {
-                wp.source_segment.layer_id
-                for wp in item.all_workpieces
-                if wp.source_segment
-            }
-            if not ids or any(self._has_output(i) for i in ids):
-                continue
-            is_image = any(int(i) >= _IMAGE_OFFSET for i in ids)
-            for step in item.workflow.steps if item.workflow else ():
-                if is_image:
-                    step.visible = False
+        silent = {
+            uid: int(info.layer_id) >= _IMAGE_OFFSET
+            for info in payload.source_layers
+            if info.layer_id and not self._has_output(info.layer_id)
+            for uid in info.target_uids
+        }
+        for workflow in payload.workflows:
+            traced = []
+            for step in workflow.steps:
+                is_image = [silent[u] for u in step.target_uids if u in silent]
+                if not is_image:
+                    continue
+                if any(is_image):
+                    # Hiding a step would still engrave it.
+                    step.set_enabled(False)
                 else:
                     step.set_power(0.0)
+                    traced.append(step)
+            # Rayforge puts engraving first, but positioning comes before it.
+            if traced:
+                rest = [s for s in workflow.steps if s not in traced]
+                workflow.set_steps(traced + rest)
         return use_image_power_levels(payload)

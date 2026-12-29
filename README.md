@@ -9,8 +9,8 @@ projects from LightBurn usable:
 - **Texts from LightBurn 2** are imported as their outlines instead of being
   dropped.
 - **Layers with output switched off** (for example an outline you only trace
-  to position the material) become their own layer at 0 % power, placed first
-  in the job. Image layers without output are kept but not processed.
+  to position the material) become their own step at 0 % power, placed first
+  in the job. Image layers without output are kept as a disabled step.
 - **Image layers keep their gradients** in "Variable Power" mode. The
   built-in importer sets the step's Max Power to the layer power, and Rayforge
   applies it on top of that power: an image at 20 % got at most 4 % and one
@@ -20,9 +20,9 @@ projects from LightBurn usable:
   and passes; image sections are redrawn as a bitmap so they can be engraved
   again.
 
-Imports always go to new layers, so the power and speed from the file are kept
-(the dialog's "map to existing layers" would put the shapes under the settings
-of whatever layer exists).
+Imports always bring their own steps, so the power and speed from the file are
+kept (adding to an existing workflow would put the shapes under whatever steps
+are already there). Only "flat" imports join an existing workflow.
 
 ## Installation
 
@@ -31,7 +31,7 @@ of whatever layer exists).
    `https://github.com/K4dol/rayforge-lightburn-addon`
 3. Restart Rayforge.
 
-Requires Rayforge with addon API 24 (tested with Rayforge 1.14.0).
+Requires Rayforge with addon API 27 (tested with Rayforge 1.15.0).
 
 The addon replaces the built-in LightBurn importer while it is enabled.
 Disable or uninstall it to get the built-in one back.

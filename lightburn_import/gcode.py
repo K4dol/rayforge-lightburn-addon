@@ -22,7 +22,7 @@ from rayforge.image.structures import (
     LayerInfo,
     VectorizationResult,
 )
-from rayforge.core.vectorization_spec import LayerImportMode, PassthroughSpec
+from rayforge.core.vectorization_spec import LayerSource
 from rayforge.image.svg.renderer import SVG_RENDERER
 
 from .common import (
@@ -33,7 +33,7 @@ from .common import (
     image_tag,
     path_tag,
     use_image_power_levels,
-    use_own_layers,
+    use_own_workflow,
 )
 
 _WORD = re.compile(r"([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))")
@@ -240,12 +240,17 @@ def _draw_image(segments, interval: float):
 
 class GcodeImporter(Importer):
     label = "G-code"
-    mime_types = ("text/x.gcode", "text/x-gcode")
+    # Same class name as the built-in importer: replaces it.
+    mime_types = ("text/x.gcode", "text/x-gcode", "application/x-gcode")
     extensions = (".gc", ".gcode", ".gco", ".nc", ".ngc", ".tap")
     features: ClassVar[set[ImporterFeature]] = {
         ImporterFeature.DIRECT_VECTOR,
         ImporterFeature.LAYER_SELECTION,
     }
+    layer_sources: ClassVar[tuple[LayerSource, ...]] = (
+        LayerSource.LAYERS,
+        LayerSource.FLAT,
+    )
 
     def __init__(self, data, source_file=None):
         super().__init__(data, source_file)
@@ -334,7 +339,7 @@ class GcodeImporter(Importer):
             settings["cut_speed"] = round(section.speed)
         if section.is_image:
             settings |= {
-                "_is_image_layer": True,
+                "step_type": "EngraveStep",
                 "line_interval_mm": self._intervals[layer_id],
                 **image_power_settings(power),
             }
@@ -344,22 +349,15 @@ class GcodeImporter(Importer):
                 settings["depth_mode"] = "POWER_MODULATION"
         return settings
 
+    def get_doc_items(self, spec=None):
+        return super().get_doc_items(use_own_workflow(spec))
+
     def _post_process_payload(self, payload):
         return use_image_power_levels(super()._post_process_payload(payload))
 
     def vectorize(self, parse_result, spec) -> VectorizationResult:
-        use_own_layers(spec)
         geometries = self._geometries
-        split = True
-        if isinstance(spec, PassthroughSpec):
-            split = spec.layer_import_mode != LayerImportMode.FLATTEN
-            if spec.active_layer_ids:
-                geometries = {
-                    i: g
-                    for i, g in geometries.items()
-                    if i in spec.active_layer_ids
-                }
-        if not split:
+        if getattr(spec, "layer_source", None) is LayerSource.FLAT:
             merged = Geometry()
             for geo in geometries.values():
                 merged.extend(geo)
